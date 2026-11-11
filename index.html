@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Venus Research Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one-column field console over a starfield, matching the Venus Migration Calculator (black, baby blue, lavender, white numbers). Deliberately single dark look. */
+:root{
+  color-scheme:dark;
+  --bg:#000000; --panel:#07080e; --panel-2:#0e1120; --line:#1d2236;
+  --fg:#ffffff; --muted:#aab2c8; --faint:#6a7190;
+  --accent:#9fd8f0; --accent-ink:#03131b; --accent-dim:rgba(159,216,240,.12);
+  --lav:#c9a4f0; --track:#141829; --done:#c9a4f0; --warn:#ff9c8a;
+  --f-display:"Chakra Petch","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1;max-width:720px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-direction:column;gap:4px}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,8vw,42px);line-height:1;margin:0;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);text-shadow:0 0 18px rgba(159,216,240,.35)}
+.subt{font-family:var(--f-display);font-weight:600;font-size:clamp(17px,4.6vw,21px);letter-spacing:.08em;text-transform:uppercase}
+.eyebrow{font-family:var(--f-num);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--lav)}
+.sub{color:var(--muted);margin:6px 0 0;max-width:62ch;font-size:14px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:flex;flex-direction:column;gap:6px;font-family:var(--f-display);font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+input[type=text],input[type=number]{font:inherit;font-family:var(--f-body);font-size:16px;color:var(--fg);background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:11px 12px;width:100%;min-width:0;text-transform:none;letter-spacing:0}
+input[type=number]{font-family:var(--f-num)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.summary{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+.summary::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--accent)}
+.big{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.big .pct{font-weight:700;font-size:clamp(40px,12vw,56px);line-height:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat b{font-family:var(--f-num);font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.stat span{font-family:var(--f-display);font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.14em}
+.bar{height:8px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+.bar.done i{background:var(--done)}
+.trees{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px dashed var(--line)}
+.treerow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;font-size:13px}
+.treerow>span:first-child{color:var(--muted)}
+.treerow .bar{grid-column:1/-1;height:5px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{font-family:var(--f-display);font-weight:600;letter-spacing:.06em;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);padding:9px 12px;font-size:14px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tab{border:none;background:none;border-radius:0;padding:10px 10px 9px;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);white-space:nowrap;border-bottom:3px solid transparent}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.treehead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.treehead h2{font-family:var(--f-display);font-size:18px;letter-spacing:.12em;margin:0;text-transform:uppercase;color:var(--accent)}
+.meta{font-size:13px;color:var(--muted)}
+.nodes{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.node{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:11px 12px;border-top:1px solid var(--line);align-items:center}
+.node:first-child{border-top:none}
+.node:nth-child(even){background:rgba(255,255,255,.025)}
+.node .nm{font-weight:600;min-width:0}
+.node .cost{font-size:12px;color:var(--faint)}
+.node.max .nm::after{content:"MAX";margin-left:8px;font-family:var(--f-num);font-size:10px;color:var(--lav);border:1px solid var(--lav);border-radius:3px;padding:1px 4px;vertical-align:2px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:34px;height:34px;padding:0;font-size:18px;line-height:1;color:var(--fg)}
+.step button.mx{width:auto;padding:0 9px;font-size:12px;color:var(--accent);border-color:var(--accent)}
+.step input{width:48px;text-align:center;padding:7px 2px;font-size:15px}
+.step .of{font-family:var(--f-num);font-size:12px;color:var(--faint);min-width:28px}
+.node .bar{grid-column:1/-1;height:4px}
+.exact{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:14px}
+.exact p{margin:0;font-size:13px;color:var(--faint)}
+.note{font-size:12px;color:var(--faint);margin:0;max-width:70ch}
+.note a{color:var(--accent)}
+.toast{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--panel-2);color:var(--lav);border:1px solid var(--lav);padding:9px 14px;border-radius:6px;font-size:13px;font-family:var(--f-num)}
+@media (max-width:460px){.stats{grid-template-columns:1fr 1fr}.who{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <h1>Venus Alliance</h1>
+    <span class="subt">Research Tracker</span>
+    <span class="eyebrow">Server 707 · [Venu]</span>
+    <p class="sub">Set your current level on each research node. The tracker adds up the badges you've spent and shows what's left across Alliance Recognition, T10, Tactical Master and the three troop trainings.</p>
+  </header>
+
+  <div class="who">
+    <label class="f" for="pname">Player name<input type="text" id="pname" placeholder="e.g. Sanjanaaaa" autocomplete="off"></label>
+    <label class="f" for="weekly">Badges you earn per week<input type="number" id="weekly" min="0" step="500" placeholder="e.g. 10000"></label>
+  </div>
+
+  <section class="summary" aria-label="Overall progress">
+    <div class="big">
+      <div class="pct num" id="gPct">0%</div>
+      <div class="meta" id="gEta">Add weekly badges to see a finish estimate</div>
+    </div>
+    <div class="bar" id="gBar"><i></i></div>
+    <div class="stats">
+      <div class="stat"><b id="gSpent">0</b><span>Spent</span></div>
+      <div class="stat"><b id="gLeft">0</b><span>Remaining</span></div>
+      <div class="stat"><b id="gTotal">0</b><span>All 6 trees</span></div>
+    </div>
+    <div class="trees" id="treeBars"></div>
+    <div class="actions">
+      <button class="primary" id="copyBtn" type="button">Copy summary for Discord</button>
+      <button id="resetBtn" type="button">Reset this tree</button>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+
+  <section id="panel" style="display:flex;flex-direction:column;gap:12px"></section>
+
+  <p class="note">Node totals and level caps come from the <a href="https://lastz.gg/calculators" target="_blank" rel="noopener">lastz.gg calculators</a> (verified Aug–Oct 2026). Per-level costs rise each level and aren't published, so a partly finished node is an estimate (marked ≈). Maxed nodes are exact. If you know your exact spend for a tree, enter it in the box under that tree. Your levels are saved in this browser only.</p>
+</div>
+
+<script>
+(function stars(){
+  const c=document.getElementById("stars");if(!c||!c.getContext)return;
+  const x=c.getContext("2d");let pts=[];
+  function draw(){
+    const dpr=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;
+    c.width=w*dpr;c.height=h*dpr;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+    if(!pts.length){for(let i=0;i<260;i++)pts.push([Math.random(),Math.random(),Math.random()])}
+    pts.forEach(p=>{const r=p[2]<.9?.5+p[2]*.5:1.1+p[2]*.6;x.globalAlpha=.35+p[2]*.6;x.fillStyle="#fff";x.beginPath();x.arc(p[0]*w,p[1]*h,r,0,6.283);x.fill()});
+  }
+  draw();addEventListener("resize",draw);
+})();
+const TROOP = (a,b,c)=>[
+  ["Combat Policy",10,22860],["Interceptions",10,22860],
+  [a+" (I)",10,91420],[b+" (I)",10,91420],[c+" (I)",15,137160],
+  ["Joint Operation",10,22860],["Mobile Defense",10,22860],
+  ["Field Training",10,114300],["Camo Coating",10,114300],
+  [a+" (II)",20,228590],[b+" (II)",20,228590],[c+" (II)",20,342850]];
+const TREES = [
+ {id:"ar",name:"Alliance Rec.",full:"Alliance Recognition",gate:"Badge tree",nodes:[
+  ["Collect Wood",10,4120],["Zent Gatherer",10,4120],["Premium Rewards",1,1200],["Event Expert",20,18210],
+  ["Augmented Engine",10,8030],["Transport Capacity Up",10,8030],["Production Line Expansion",10,8030],["Fast Production",10,8030],
+  ["Super Rewards",1,4100],["Incentive Gathering",10,14250],["Incentive Modified Vehicle",10,14250],["Incentive Development",10,14250],
+  ["Incentive Equipment",10,14250],["Incentive Creeps",10,14250],["Incentive Training",10,14250],
+  ["Incentive Recruiting",10,22100],["Incentive Killing",10,22100],["Event King",20,142700],["One More",1,20500]]},
+ {id:"t10",name:"T10 (UST)",full:"Unit Special Training",gate:"T10 troops",nodes:[
+  ["Fire Up",10,21350],["Armor Upgrade",10,21350],["Fast Production",10,26700],
+  ["Mobility Enhancement",10,36200],["Melee Combat",10,36200],["Weapon Upgrading",10,36200],
+  ["Stronger Armor",10,36200],["Shield Upgrade",10,36200],["Camo Coating",10,36200],
+  ["Propulsion",10,39800],["Fast Production II",10,39800],["Fire Up II",10,58200],
+  ["Armor Upgrade II",10,58200],["Demolition Crew",5,32600],
+  ["Mobility Enhancement II",15,116500],["Melee Combat II",15,116500],["Weapon Upgrade II",15,116500],
+  ["Stronger Armor II",15,116500],["Shield Upgrade II",15,116500],["Camo Coating II",15,116500],
+  ["Recharge Shield",20,219000],["Unit Special Training",1,54900]]},
+ {id:"tm",name:"Tactical Master",full:"Tactical Master",gate:"Lab 31",nodes:[
+  ["Fire Up",10,33810],["Armor Upgrade",10,33810],
+  ["Rose Bloom (I)",20,101440],["Morning Star (I)",20,101440],["Light of Order (I)",20,101440],
+  ["Rose Barrier (I)",20,101440],["Dawn's Light (I)",20,101440],["Shield of Order (I)",20,101440],
+  ["Rapid Casualty Care",10,67610],["Joint Operation (I)",10,67610],["Combat Policy (I)",10,67610],
+  ["Field Training (I)",10,67610],["Mobile Defense (I)",10,67610],["Interceptions (I)",10,67610],
+  ["Camo Coating (I)",10,67610],["Recharge Shield (I)",10,118320],
+  ["Rose Bloom (II)",20,304260],["Morning Star (II)",20,304260],["Light of Order (II)",20,304260],
+  ["Rose Barrier (II)",20,304260],["Dawn's Light (II)",20,304260],["Shield of Order (II)",20,304260],
+  ["Propulsion",5,84510],["Destruction Crew",5,84510],
+  ["Joint Operation (II)",10,202830],["Combat Policy (II)",10,202830],["Field Training (II)",10,202830],
+  ["Mobile Defense (II)",10,202830],["Interceptions (II)",10,202830],["Camo Coating (II)",10,202830],
+  ["Recharge Shield (II)",20,507060],["Crippling Strike",20,507060],["Bulwark",20,507060]]},
+ {id:"rider",name:"Rider",full:"Rider Training",gate:"Lab 25",nodes:TROOP("Mobility Enhancement","Stronger Armor","Hybrid Armor")},
+ {id:"assault",name:"Assaulter",full:"Assaulter Training",gate:"Lab 25",nodes:TROOP("Melee Combat","Shield Upgrade","Alloy Shield")},
+ {id:"shooter",name:"Shooter",full:"Shooter Training",gate:"Lab 25",nodes:TROOP("Weapon Upgrading","Tactical Cover","Alert Formation")}
+];
+TREES.forEach(t=>{t.total=t.nodes.reduce((s,n)=>s+n[2],0);t.levels=t.nodes.reduce((s,n)=>s+n[1],0)});
+const GRAND = TREES.reduce((s,t)=>s+t.total,0);
+
+// Estimated cost of first `lv` levels: per-level cost assumed to grow linearly (level i weighted by i).
+function spentFor(node,lv){const [,max,total]=node; if(lv<=0)return 0; if(lv>=max)return total;
+  return Math.round(total*(lv*(lv+1))/(max*(max+1)));}
+
+const KEY="venus-research-v1";
+let state={levels:{},exact:{},name:"",weekly:"",tab:"ar"};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null"); if(s) state=Object.assign(state,s);}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+const lvOf=(t,i)=>((state.levels[t.id]||[])[i])||0;
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+const short=n=>n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?Math.round(n/1e3)+"K":String(n);
+
+function treeSpent(t){
+  const ex=state.exact[t.id];
+  if(ex!==undefined&&ex!==""&&!isNaN(+ex)) return {v:Math.min(+ex,t.total),est:false,exact:true};
+  let v=0,est=false;
+  t.nodes.forEach((n,i)=>{const l=lvOf(t,i); v+=spentFor(n,l); if(l>0&&l<n[1])est=true;});
+  return {v,est,exact:false};
+}
+
+const $=id=>document.getElementById(id);
+
+function renderTabs(){
+  $("tabs").innerHTML=TREES.map(t=>`<button class="tab" role="tab" type="button" data-id="${t.id}" aria-selected="${t.id===state.tab}">${t.name}</button>`).join("");
+}
+function renderPanel(){
+  const t=TREES.find(x=>x.id===state.tab);
+  const rows=t.nodes.map((n,i)=>{const l=lvOf(t,i),sp=spentFor(n,l),pc=l/n[1]*100;
+    return `<div class="node${l>=n[1]?" max":""}" data-i="${i}">
+      <div><div class="nm">${n[0]}</div><div class="cost num" id="c${i}">${l>0&&l<n[1]?"≈":""}${fmt(sp)} / ${fmt(n[2])}</div></div>
+      <div class="step">
+        <button type="button" data-act="dec" aria-label="Lower ${n[0]}">−</button>
+        <input type="number" inputmode="numeric" id="lv-${t.id}-${i}" min="0" max="${n[1]}" value="${l}" aria-label="${n[0]} level">
+        <span class="of">/${n[1]}</span>
+        <button type="button" data-act="inc" aria-label="Raise ${n[0]}">+</button>
+        <button type="button" class="mx" data-act="max">Max</button>
+      </div>
+      <div class="bar${l>=n[1]?" done":""}"><i style="width:${pc}%"></i></div>
+    </div>`}).join("");
+  const ex=state.exact[t.id]??"";
+  $("panel").innerHTML=`
+    <div class="treehead"><h2>${t.full}</h2><span class="meta num">${t.nodes.length} nodes · ${t.levels} levels · ${fmt(t.total)} badges · ${t.gate}</span></div>
+    <div class="nodes" id="nodes">${rows}</div>
+    <div class="exact">
+      <label class="f" for="exact-${t.id}">Exact badges spent on ${t.full} (optional)
+        <input type="number" id="exact-${t.id}" min="0" max="${t.total}" value="${ex}" placeholder="Leave empty to use node levels"></label>
+      <p>When filled, this number replaces the node estimate for this tree.</p>
+    </div>`;
+}
+function renderSummary(){
+  let spent=0;
+  $("treeBars").innerHTML=TREES.map(t=>{const s=treeSpent(t);spent+=s.v;const p=s.v/t.total*100;
+    return `<div class="treerow"><span>${t.name}</span><span class="num">${s.est?"≈":""}${short(s.v)} / ${short(t.total)} · ${p.toFixed(1)}%</span><div class="bar${p>=100?" done":""}"><i style="width:${p}%"></i></div></div>`}).join("");
+  const left=GRAND-spent,p=spent/GRAND*100;
+  $("gPct").textContent=p.toFixed(1)+"%";
+  $("gBar").firstElementChild.style.width=p+"%";
+  $("gSpent").textContent=fmt(spent);$("gLeft").textContent=fmt(left);$("gTotal").textContent=fmt(GRAND);
+  const w=+state.weekly;
+  $("gEta").textContent=w>0?(left<=0?"All six trees done":`≈ ${Math.ceil(left/w)} weeks to finish everything at ${fmt(w)}/week`):"Add weekly badges to see a finish estimate";
+}
+function setLevel(i,l){
+  const t=TREES.find(x=>x.id===state.tab),n=t.nodes[i];
+  l=Math.max(0,Math.min(n[1],Math.round(+l||0)));
+  (state.levels[t.id]=state.levels[t.id]||[])[i]=l;
+  save();
+  const row=document.querySelector(`.node[data-i="${i}"]`);
+  row.classList.toggle("max",l>=n[1]);
+  row.querySelector("input").value=l;
+  row.querySelector(".cost").textContent=`${l>0&&l<n[1]?"≈":""}${fmt(spentFor(n,l))} / ${fmt(n[2])}`;
+  const bar=row.querySelector(".bar");bar.classList.toggle("done",l>=n[1]);bar.firstElementChild.style.width=(l/n[1]*100)+"%";
+  renderSummary();
+}
+
+$("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;state.tab=b.dataset.id;save();renderTabs();renderPanel();});
+$("panel").addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(!b)return;
+  const i=+b.closest(".node").dataset.i,t=TREES.find(x=>x.id===state.tab),cur=lvOf(t,i);
+  setLevel(i,b.dataset.act==="inc"?cur+1:b.dataset.act==="dec"?cur-1:t.nodes[i][1]);});
+$("panel").addEventListener("change",e=>{const inp=e.target;
+  if(inp.id.startsWith("lv-"))setLevel(+inp.closest(".node").dataset.i,inp.value);
+  else if(inp.id.startsWith("exact-")){state.exact[state.tab]=inp.value;save();renderSummary();}});
+$("panel").addEventListener("input",e=>{if(e.target.id.startsWith("exact-")){state.exact[state.tab]=e.target.value;save();renderSummary();}});
+$("pname").value=state.name;$("weekly").value=state.weekly;
+$("pname").addEventListener("input",e=>{state.name=e.target.value;save();});
+$("weekly").addEventListener("input",e=>{state.weekly=e.target.value;save();renderSummary();});
+
+function toast(m){const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1800);}
+let armed=false;
+$("resetBtn").addEventListener("click",e=>{const t=TREES.find(x=>x.id===state.tab);
+  if(!armed){armed=true;e.target.textContent=`Tap again to reset ${t.name}`;setTimeout(()=>{armed=false;e.target.textContent="Reset this tree"},3000);return;}
+  armed=false;e.target.textContent="Reset this tree";state.levels[t.id]=[];delete state.exact[t.id];save();renderPanel();renderSummary();toast(`${t.name} reset`);});
+$("copyBtn").addEventListener("click",()=>{
+  let spent=0;const lines=TREES.map(t=>{const s=treeSpent(t);spent+=s.v;return `• ${t.name}: ${(s.v/t.total*100).toFixed(1)}% (${s.est?"~":""}${fmt(s.v)} / ${fmt(t.total)})`});
+  const w=+state.weekly,left=GRAND-spent;
+  const txt=`**${state.name||"Player"}** – Research progress\n${lines.join("\n")}\nTotal: ${(spent/GRAND*100).toFixed(1)}% · ${fmt(left)} badges left`+(w>0?` · ~${Math.ceil(left/w)} weeks at ${fmt(w)}/wk`:"");
+  const done=()=>toast("Summary copied");
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,()=>fallback(txt));}else fallback(txt);
+});
+function fallback(txt){const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();
+  try{document.execCommand("copy");toast("Summary copied")}catch(e){toast("Select and copy the text manually")}ta.remove();}
+
+renderTabs();renderPanel();renderSummary();
+</script>
+</body>
+</html>
